@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Aplikasi Prediksi Menstruasi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    body {
+        font-family: 'Arial', sans-serif;
+        background: #ffe6ef;
+        margin: 0;
+        padding: 0;
+    }
+
+    #app {
+        max-width: 480px;
+        margin: auto;
+        background: white;
+        min-height: 100vh;
+        box-shadow: 0 0 20px #ffb3c7;
+    }
+
+    header {
+        padding: 20px;
+        text-align: center;
+        background: #d63376;
+        color: white;
+        font-size: 24px;
+    }
+
+    section {
+        padding: 20px;
+    }
+
+    input, button {
+        width: 100%;
+        padding: 12px;
+        margin: 10px 0;
+        border-radius: 8px;
+        border: 1px solid #d63376;
+    }
+
+    button {
+        background: #d63376;
+        color: white;
+        cursor: pointer;
+        font-size: 16px;
+        border: none;
+    }
+
+    button:hover { background: #c02c69; }
+
+    #hasil, #riwayat {
+        background: #fff0f6;
+        padding: 15px;
+        border-radius: 10px;
+        border: 1px solid #d63376;
+        margin-top: 10px;
+    }
+
+    /* KALENDER */
+    #kalender {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+        text-align: center;
+        margin-top: 20px;
+    }
+
+    .hari {
+        padding: 10px;
+        border-radius: 6px;
+        background: #ffe6ef;
+    }
+
+    .periode {
+        background: #ff4f82 !important;
+        color: white;
+    }
+
+    .ovulasi {
+        background: #ffb6c8 !important;
+    }
+
+    h3 {
+        text-align: center;
+        color: #d63376;
+        margin-top: 30px;
+    }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+<header>🌸 Aplikasi Prediksi Menstruasi</header>
+
+<section>
+    <h3>Input Data Siklus</h3>
+
+    <label>Tanggal hari pertama menstruasi terakhir:</label>
+    <input type="date" id="lastPeriod">
+
+    <label>Panjang siklus rata-rata (20–40 hari):</label>
+    <input type="number" id="cycle" min="20" max="40" placeholder="Biasanya 28">
+
+    <button onclick="prediksi()">Simpan & Prediksi</button>
+
+    <div id="hasil">Belum ada data.</div>
+</section>
+
+<section>
+    <h3>Kalender Siklus</h3>
+    <div id="kalender"></div>
+</section>
+
+<section>
+    <h3>Riwayat Siklus</h3>
+    <div id="riwayat">Belum ada riwayat.</div>
+</section>
+
+</div>
+
+<script>
+let riwayat = JSON.parse(localStorage.getItem("riwayatSiklus")) || [];
+
+function prediksi() {
+    const last = document.getElementById("lastPeriod").value;
+    const cycle = parseInt(document.getElementById("cycle").value);
+
+    if (!last || !cycle) {
+        document.getElementById("hasil").innerHTML = "⚠ Lengkapi semua data!";
+        return;
+    }
+
+    let awal = new Date(last);
+    let nextPeriod = new Date(awal);
+    nextPeriod.setDate(nextPeriod.getDate() + cycle);
+
+    let ovulasi = new Date(awal);
+    ovulasi.setDate(ovulasi.getDate() + (cycle - 14));
+
+    let pmsStart = new Date(nextPeriod);
+    pmsStart.setDate(pmsStart.getDate() - 5);
+
+    // Simpan riwayat
+    riwayat.unshift({
+        last: last,
+        next: nextPeriod.toDateString(),
+        ovulasi: ovulasi.toDateString()
+    });
+
+    localStorage.setItem("riwayatSiklus", JSON.stringify(riwayat));
+
+    // Tampilkan hasil
+    document.getElementById("hasil").innerHTML = `
+        <b>Periode berikutnya:</b><br>
+        📅 ${nextPeriod.toDateString()} <br><br>
+
+        <b>Perkiraan ovulasi:</b><br>
+        🌼 ${ovulasi.toDateString()} <br><br>
+
+        <b>Periode PMS:</b><br>
+        💢 Mulai sekitar: ${pmsStart.toDateString()} <br><br>
+
+        <small>Ini hanyalah perkiraan, bukan diagnosis medis.</small>
+    `;
+
+    buatKalender(awal, nextPeriod, ovulasi);
+    tampilkanRiwayat();
+}
+
+function buatKalender(awal, nextPeriod, ovulasi) {
+    const kalender = document.getElementById("kalender");
+    kalender.innerHTML = "";
+
+    let today = new Date(awal);
+    today.setDate(1);
+
+    let bulanIni = today.getMonth();
+    let tahun = today.getFullYear();
+
+    // Dapatkan hari pertama kalender (minggu)
+    let firstDay = new Date(tahun, bulanIni, 1).getDay();
+
+    // Kosongkan awal kalender
+    for (let i = 0; i < firstDay; i++) {
+        kalender.innerHTML += `<div></div>`;
+    }
+
+    // Isi tanggal
+    let days = new Date(tahun, bulanIni + 1, 0).getDate();
+
+    for (let i = 1; i <= days; i++) {
+        let tgl = new Date(tahun, bulanIni, i);
+
+        let cls = "hari";
+
+        // Warnai tanggal periode
+        if (Math.abs(tgl - nextPeriod) < 3 * 24 * 60 * 60 * 1000) {
+            cls = "hari periode";
+        }
+
+        // Warnai tanggal ovulasi
+        if (Math.abs(tgl - ovulasi) < 2 * 24 * 60 * 60 * 1000) {
+            cls = "hari ovulasi";
+        }
+
+        kalender.innerHTML += `<div class="${cls}">${i}</div>`;
+    }
+}
+
+function tampilkanRiwayat() {
+    let box = document.getElementById("riwayat");
+    box.innerHTML = "";
+
+    riwayat.slice(0, 5).forEach((r, i) => {
+        box.innerHTML += `
+            <div style="margin-bottom:10px; padding:10px; background:white; border-radius:8px;">
+                <b>Siklus #${i+1}</b><br>
+                Awal: ${r.last}<br>
+                Periode berikutnya: ${r.next}<br>
+                Ovulasi: ${r.ovulasi}
+            </div>
+        `;
+    });
+}
+
+tampilkanRiwayat();
+</script>
+
+</body>
+</html>
